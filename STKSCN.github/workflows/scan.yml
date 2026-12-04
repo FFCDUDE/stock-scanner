@@ -1,6 +1,7 @@
 name: Stock Scanner
 
 on:
+  push:
   schedule:
     - cron: "45 10 * * 1-5"
   workflow_dispatch:
