@@ -11,7 +11,6 @@ def send(msg):
     url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
     r = requests.post(url, data={"chat_id": CHAT_ID, "text": msg})
     print(r.status_code, r.text)
-
 hits = []
 for s in symbols:
     df = yf.download(s, period="6mo", progress=False, auto_adjust=True)
