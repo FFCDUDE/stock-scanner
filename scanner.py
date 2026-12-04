@@ -27,8 +27,28 @@ RSI_HIGH = 70
 
 def send(msg):
     url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
-    r = requests.post(url, data={"chat_id": CHAT_ID, "text": msg})
+    r = requests.post(
+        url,
+        data={"chat_id": CHAT_ID, "text": msg, "disable_web_page_preview": True},
+    )
     print(r.status_code, r.text)
+
+
+def send_long(msg, limit=4000):
+    # 4096 അക്ഷര പരിധി കടന്നാൽ വരി മുറിക്കാതെ പല message ആയി അയക്കുന്നു
+    chunk = ""
+    for line in msg.split("\n"):
+        if len(chunk) + len(line) + 1 > limit:
+            send(chunk)
+            chunk = ""
+        chunk += line + "\n"
+    if chunk.strip():
+        send(chunk)
+
+
+def link(sym):
+    name = sym.replace(".NS", "").replace("&", "_").replace("-", "_")
+    return f"https://www.tradingview.com/chart/?symbol=NSE:{name}"
 
 
 def rsi(close, period=14):
@@ -48,6 +68,7 @@ for s in symbols:
             continue
         df.columns = df.columns.get_level_values(0)
 
+        name = s.replace(".NS", "")
         close = df["Close"]
         price = close.iloc[-1]
 
@@ -56,22 +77,22 @@ for s in symbols:
         high20 = df["High"].rolling(20).max().iloc[-2]
         vol = df["Volume"].iloc[-1]
         if price > high20 and vol > VOLUME_MULTIPLE * vol_avg:
-            breakouts.append(f"{s} | {price:.2f} | vol {vol / vol_avg:.1f}x")
+            breakouts.append(f"{name} | {price:.2f} | vol {vol / vol_avg:.1f}x\n{link(s)}")
 
         # 2) RSI
         r = rsi(close).iloc[-1]
         if r < RSI_LOW:
-            oversold.append(f"{s} | {price:.2f} | RSI {r:.0f}")
+            oversold.append(f"{name} | {price:.2f} | RSI {r:.0f}\n{link(s)}")
         elif r > RSI_HIGH:
-            overbought.append(f"{s} | {price:.2f} | RSI {r:.0f}")
+            overbought.append(f"{name} | {price:.2f} | RSI {r:.0f}\n{link(s)}")
 
         # 3) 50/200 moving average crossover
         ma50 = close.rolling(50).mean()
         ma200 = close.rolling(200).mean()
         if ma50.iloc[-2] <= ma200.iloc[-2] and ma50.iloc[-1] > ma200.iloc[-1]:
-            crossovers.append(f"{s} | {price:.2f} | Golden cross (50 > 200)")
+            crossovers.append(f"{name} | {price:.2f} | Golden cross (50 > 200)\n{link(s)}")
         elif ma50.iloc[-2] >= ma200.iloc[-2] and ma50.iloc[-1] < ma200.iloc[-1]:
-            crossovers.append(f"{s} | {price:.2f} | Death cross (50 < 200)")
+            crossovers.append(f"{name} | {price:.2f} | Death cross (50 < 200)\n{link(s)}")
 
     except Exception as e:
         print(f"{s}: error {e}")
@@ -87,6 +108,6 @@ if crossovers:
     parts.append("📈 MA crossover:\n" + "\n".join(crossovers))
 
 if parts:
-    send("\n\n".join(parts))
+    send_long("\n\n".join(parts))
 else:
     send("ഇന്ന് signals ഒന്നുമില്ല")
